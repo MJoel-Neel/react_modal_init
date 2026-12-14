@@ -1,36 +1,60 @@
-import { createContext, useContext, useState, useRef, use, act, useEffect, useCallback } from "react"
-import { Modal } from "./modal"
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { AnimatePresence } from 'framer-motion'
+import { Modal } from './modal.jsx'
 
-const ModalContext = createContext({
-    triggerModal: () => { }
-})
-
+const ModalContext = createContext(null)
 
 export function ModalContextProvider({ children }) {
-    const [isOpen, setIsOpen] = useState(false)
-    const [action, setAction] = useState(() => null)
-    const [message, setMessage] = useState('')
+  const [modal, setModal] = useState(null)
+  // modal = { message, onConfirm } | null
 
-    const triggerModal = ({ message, fonction, open = false }) => {
-        if (!open) {
-            fonction()
-            return
-        }
-        setIsOpen(open)
-        setAction(() => fonction)
-        setMessage(message)
+  const triggerModal = useCallback(({ message, onConfirm }) => {
+    if (typeof onConfirm !== 'function') {
+      console.warn('[Modal] onConfirm doit être une fonction')
+      return
     }
-    const closeModal = () => {
-        setAction(() => null)
-        setIsOpen(false)
-    }
+    setModal({ message, onConfirm })
+  }, [])
 
-    return <ModalContext.Provider value={{ triggerModal }}>
-        <Modal message={message} open={isOpen} actionFunction={action} closeModal={closeModal} />
-        {children}
+  const closeModal = useCallback(() => {
+    setModal(null)
+  }, [])
+
+  const confirm = useCallback(() => {
+    setModal((current) => {
+      if (current && typeof current.onConfirm === 'function') {
+        current.onConfirm()
+      }
+      return null
+    })
+  }, [])
+
+  const value = useMemo(
+    () => ({ triggerModal, closeModal, confirm }),
+    [triggerModal, closeModal, confirm],
+  )
+
+  return (
+    <ModalContext.Provider value={value}>
+      <AnimatePresence>
+        {modal && (
+          <Modal
+            key="modal"
+            message={modal.message}
+            onConfirm={confirm}
+            onClose={closeModal}
+          />
+        )}
+      </AnimatePresence>
+      {children}
     </ModalContext.Provider>
+  )
 }
 
 export function useModalContext() {
-    return useContext(ModalContext)
+  const ctx = useContext(ModalContext)
+  if (!ctx) {
+    throw new Error('useModalContext doit être utilisé dans ModalContextProvider')
+  }
+  return ctx
 }

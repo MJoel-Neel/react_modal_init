@@ -1,10 +1,32 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="fr" data-theme="sobre">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>modalreact</title>
+    <meta
+      name="description"
+      content="Démonstration d'un composant Modal accessible et réutilisable en React, piloté par un contexte et animé avec Framer Motion."
+    />
+    <meta name="theme-color" content="#f8fafc" />
+    <meta property="og:title" content="React Modal — démo" />
+    <meta
+      property="og:description"
+      content="Composant Modal accessible, sobre et réutilisable en React."
+    />
+    <meta property="og:type" content="website" />
+    <title>React Modal — démo d'un composant accessible</title>
+    <script>
+      // Applique le thème persisté avant le rendu pour éviter le flash.
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          if (t === 'sobre' || t === 'sobre-dark') {
+            document.documentElement.setAttribute('data-theme', t);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

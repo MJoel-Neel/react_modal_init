@@ -1,41 +1,111 @@
-import { AnimatePresence, easeInOut, motion } from "framer-motion"
-import { useEffect, useState } from "react"
+import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { motion } from 'framer-motion'
 
-export function Modal ({ message, open, actionFunction, closeModal }) {
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
 
-    const [isOpen, setIsOpen] = useState(false)
-    useEffect(() => setIsOpen(open), [open])
+export function Modal({ message, onConfirm, onClose }) {
+  const dialogRef = useRef(null)
+  const titleId = useId()
+  const previouslyFocused = useRef(null)
 
-    const handleConfirmation = () => {
-        actionFunction()
-        closeModal()
+  // Focus initial + restitution
+  useEffect(() => {
+    previouslyFocused.current = document.activeElement
+    const dialog = dialogRef.current
+    if (dialog) {
+      const focusables = dialog.querySelectorAll(FOCUSABLE)
+      const first = focusables[0] ?? dialog
+      first.focus()
     }
+    return () => {
+      if (previouslyFocused.current instanceof HTMLElement) {
+        previouslyFocused.current.focus()
+      }
+    }
+  }, [])
 
-    if(!isOpen) return null
+  // Scroll lock
+  useEffect(() => {
+    const original = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = original
+    }
+  }, [])
 
-    return message && <div className="w-full h-screen flex items-center
-    justify-center gap-4 bg-[#00000030]">
-        <AnimatePresence initial={false}>
-            <motion.div
-            initial={{opacity: 0, y: -20}}
-            animate={{opacity: 1, y: 0}}
-            exit={{opacity: 0, y: 20}}
-            transition={{duration: .4, ease: 'easeInOut' }}
+  // Échap + focus trap
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const dialog = dialogRef.current
+      if (!dialog) return
+      const focusables = Array.from(dialog.querySelectorAll(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null,
+      )
+      if (focusables.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
 
-            className="w-100 pt-10 text-neutral bg-neutral-content
-            px-2 pb-5 rounded grid grid-cols-1 gap-10 items-center">
-                <p className="font-bold w-9/10 m-auto text-center">
-                { message }
-                </p>
+  return createPortal(
+    <motion.div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto
+                   rounded-xl bg-base-100 text-base-content shadow-xl
+                   px-6 py-6 outline-none"
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 4 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+      >
+        <p id={titleId} className="text-base font-medium text-center leading-relaxed">
+          {message}
+        </p>
 
-                <div className="flex justify-center gap-7 w-9/10 m-auto">
-                    <button className="btn btn-neutral"
-                    onClick={() => handleConfirmation() }>Confirmer</button>
-                    <button className="btn btn-neutral btn-outline"
-                    onClick={() => closeModal()} >Annuler</button>
-                </div>
-            </motion.div>
-
-        </AnimatePresence>
-    </div> 
+        <div className="mt-6 flex justify-center gap-3">
+          <button type="button" className="btn btn-primary" onClick={onConfirm}>
+            Confirmer
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Annuler
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>,
+    document.body,
+  )
 }
